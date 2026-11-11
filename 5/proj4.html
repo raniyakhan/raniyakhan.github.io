@@ -172,5 +172,143 @@ For each set, I stayed in one spot and rotated my phone to take each shot, keepi
   carry smoothly from one image into the other.
 </p>
 
+<h1>CS180 Project 4B: Feature Matching for Autostitching</h1>
+<p>
+  Same photos as Part A, but this time the computer picks the matching points instead of me. I
+  followed the MOPS paper by Brown et al., minus the multi-scale, rotation, and wavelet parts.
+</p>
+<p>
+  Each step throws points away until only reliable pairs are left. Every photo starts with 500
+  corners, and here's how many made it through matching and RANSAC for each pair:
+</p>
+<table style="border-collapse: collapse; font-size: 13px; margin: 12px auto;"><tr><th style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Pair</th><th style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Matches</th><th style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Inliers</th></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 1 (staircase), left + center</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">171</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">129</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 1 (staircase), center + right</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">184</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">146</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 2 (tables), left + center</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">163</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">121</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 2 (tables), center + right</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">233</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">174</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 3 (shelf), left + center</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">96</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">66</td></tr></table>
+
+<h2>B.1 Harris Corner Detection</h2>
+<p>
+  <b>How:</b> The given Harris code returns every local peak in corner strength, which is about
+  18,000 per photo here. I only want 500, and I want them all over the photo, since only part of
+  each photo overlaps with its neighbor.
+</p>
+<p>
+  So I used ANMS. Every corner gets a radius: how far you have to go from it before you hit a
+  corner that beats it by a real margin (more than 1/0.9, about 11% stronger). A corner with a big
+  radius is the best thing around for a while, so I keep the 500 with the biggest radii. To make
+  this fast, I sort the corners by strength first, so each one only needs to be checked against
+  the ones ahead of it.
+</p>
+<div class="image-grid-2x2">
+  <div class="image-box"><img src="media/b_mosaic1_1_harris.png" alt="left: all 18299 Harris corners"><p>left: all 18299 Harris corners</p></div>
+  <div class="image-box"><img src="media/b_mosaic1_1_anms.png" alt="left: 500 kept by ANMS"><p>left: 500 kept by ANMS</p></div>
+</div>
+<div class="image-grid-2x2">
+  <div class="image-box"><img src="media/b_mosaic1_2_harris.png" alt="center: all 17894 Harris corners"><p>center: all 17894 Harris corners</p></div>
+  <div class="image-box"><img src="media/b_mosaic1_2_anms.png" alt="center: 500 kept by ANMS"><p>center: 500 kept by ANMS</p></div>
+</div>
+<p>
+  <b>What I noticed:</b> Before ANMS the photo is basically solid red. After, the corners still
+  favor busy spots like the railings and skylight, but the plainer walls get a few too.
+</p>
+
+<h2>B.2 Feature Descriptor Extraction</h2>
+<p>
+  <b>How:</b> A descriptor is an 8 &times; 8 summary of the 40 &times; 40 area around a corner. I blur
+  the photo (&sigma; = 2) and then take every 5th pixel in that area. Then I subtract the mean and
+  divide by the standard deviation, so the same spot photographed a little brighter or darker gives
+  the same numbers. I didn't handle rotation since I only turned the camera sideways.
+</p>
+<p>Six random ones from the left staircase photo, with the 40 &times; 40 area on top and its
+  descriptor below:</p>
+<img src="media/b_descriptors.png" alt="40 by 40 areas and their 8 by 8 descriptors">
+<div class="image-grid-2x2">
+  <div class="image-box"><img src="media/b_descriptors_where.png" alt="where these six are"><p>where these six are</p></div>
+</div>
+<p>
+  <b>What I noticed:</b> Normalizing blows up tiny differences, so even a patch that's almost a
+  flat color uses the whole range from black to white.
+</p>
+
+<h2>B.3 Feature Matching</h2>
+<p>
+  <b>How:</b> For each descriptor, I find the two closest descriptors in the other photo by squared
+  distance and divide the closest by the second closest. If the answer is under 0.4, the best
+  match is way ahead of the next one, so I keep it. I got 0.4 from Figure 6b, which is about
+  where the correct matches stop and the wrong ones start.
+</p>
+<h4>Mosaic 1 (staircase)</h4>
+<img src="media/b_mosaic1_match12.png" alt="left and center matches">
+<p>left + center: 171 matches</p>
+<img src="media/b_mosaic1_match23.png" alt="center and right matches">
+<p>center + right: 184 matches</p>
+<h4>Mosaic 2 (tables)</h4>
+<img src="media/b_mosaic2_match12.png" alt="left and center matches">
+<p>left + center: 163 matches</p>
+<img src="media/b_mosaic2_match23.png" alt="center and right matches">
+<p>center + right: 233 matches</p>
+<h4>Mosaic 3 (shelf)</h4>
+<img src="media/b_mosaic3_match12.png" alt="left and center matches">
+<p>left + center: 96 matches</p>
+<p>
+  <b>What I noticed:</b> Most of the mistakes that get through are on the wood slats, since one
+  slat looks a lot like the next.
+</p>
+
+<h2>B.4 RANSAC for Robust Homography</h2>
+<p>
+  <b>How:</b> I think of RANSAC as a vote. Pick 4 random matches and solve for the H that fits them
+  exactly. Every other match votes for that H if it lands within 2 pixels of its partner. After
+  2000 tries (with a fixed seed so it's repeatable), I take the H with the most votes and re-solve
+  it with least squares using all of its voters. Those H's go straight into my Part A stitching
+  code.
+</p>
+<h4>Mosaic 1 (staircase)</h4>
+<img src="media/b_mosaic1_inliers12.png" alt="left and center inliers">
+<p>left + center: 129 inliers</p>
+<img src="media/b_mosaic1_inliers23.png" alt="center and right inliers">
+<p>center + right: 146 inliers</p>
+<h4>Mosaic 2 (tables)</h4>
+<img src="media/b_mosaic2_inliers12.png" alt="left and center inliers">
+<p>left + center: 121 inliers</p>
+<img src="media/b_mosaic2_inliers23.png" alt="center and right inliers">
+<p>center + right: 174 inliers</p>
+<h4>Mosaic 3 (shelf)</h4>
+<img src="media/b_mosaic3_inliers12.png" alt="left and center inliers">
+<p>left + center: 66 inliers</p>
+<p>
+  <b>What I noticed:</b> The shelf pair got the fewest, since most of those photos are plain
+  ceiling and floor.
+</p>
+
+<h3>Manual vs. automatic</h3>
+<h4>Mosaic 1 (staircase)</h4>
+<div class="row">
+  <div class="figure"><img src="media/b_mosaic1_manual.png" alt="Mosaic 1 (staircase) stitched by hand"><p>Manual (Part A)</p></div>
+  <div class="figure"><img src="media/b_mosaic1_auto.png" alt="Mosaic 1 (staircase) stitched automatically"><p>Automatic</p></div>
+</div>
+<h4>Mosaic 2 (tables)</h4>
+<div class="row">
+  <div class="figure"><img src="media/b_mosaic2_manual.png" alt="Mosaic 2 (tables) stitched by hand"><p>Manual (Part A)</p></div>
+  <div class="figure"><img src="media/b_mosaic2_auto.png" alt="Mosaic 2 (tables) stitched automatically"><p>Automatic</p></div>
+</div>
+<h4>Mosaic 3 (shelf)</h4>
+<div class="row">
+  <div class="figure"><img src="media/b_mosaic3_manual.png" alt="Mosaic 3 (shelf) stitched by hand"><p>Manual (Part A)</p></div>
+  <div class="figure"><img src="media/b_mosaic3_auto.png" alt="Mosaic 3 (shelf) stitched automatically"><p>Automatic</p></div>
+</div>
+<p>
+  I honestly can't tell them apart without flipping back and forth. No seams or doubled edges in
+  either.
+</p>
+<p>
+  As a check, I ran the points I clicked in Part A through both homographies and measured how far
+  each one ends up from where it should be (averaged over the points):
+</p>
+<table style="border-collapse: collapse; font-size: 13px; margin: 12px auto;"><tr><th style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Pair</th><th style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Manual H</th><th style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Automatic H</th></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 1 (staircase), left + center</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">1.77 px</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">1.97 px</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 1 (staircase), center + right</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">1.42 px</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">2.03 px</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 2 (tables), left + center</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">1.33 px</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">1.92 px</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 2 (tables), center + right</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">1.02 px</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">2.11 px</td></tr><tr><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">Mosaic 3 (shelf), left + center</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">2.16 px</td><td style="padding: 4px 12px; text-align: center; border-bottom: 1px solid #ccc;">2.50 px</td></tr></table>
+<p>
+  Manual wins by a bit, but that's not really fair to the automatic one, since the manual H was
+  solved from these exact points. The automatic H never saw them, and it still puts them within
+  a couple pixels.
+</p>
+
+
 </body>
 </html>
