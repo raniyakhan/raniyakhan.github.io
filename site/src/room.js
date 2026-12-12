@@ -137,7 +137,7 @@ export const items = [
     { text: 'Washington Square Park', photo: nyc_wsp },
     { text: 'Lots of live jazz!', video: [nyc_jazzMp4] },
   ] },
-  { id: 'mama', src: img_mama, x: 61.88, y: 8.89, w: 3.09, section: 'about', title: "mama", body: ["my mom #thegoat"], hero: mama_big, heroBig: true },
+  { id: 'mama', src: img_mama, x: 61.88, y: 8.89, w: 3.09, section: 'about', title: "mama", body: ["my mother and I"], hero: mama_big, heroBig: true },
   { id: 'clock', src: img_clock, x: 64.13, y: 13.68, w: 8.91 },
   { id: 'door', src: img_door, x: 75.4, y: 16.1, w: 3.3, section: 'fun', title: "laser cutting", body: [
     "Laser cutting!! I very much enjoy watching shapes I've drawn on a screen come to life as real objects.",
