@@ -168,7 +168,7 @@ export const aboutPage = {
   title: 'about me',
   body: [
     "Hi, I'm Raniya.",
-    "I'm currently a senior at UC Berkeley studying computer science and business. I've spent the last few years working in the applied AI space; I see myself as the bridge between what people need and what technology can do.",
+    "I'm currently a student at UC Berkeley studying computer science and business. I've spent the last few years working in the applied AI space; I see myself as the bridge between what people need and what technology can do.",
     "I want whatever I build to make a positive impact, and I'm especially passionate about education and web affordability. Lately I've also been dabbling in whimsical, joyful UX (hopefully this website is a good example!).",
     "In my free time, you can find me crafting, climbing, or cooking :)",
   ],
